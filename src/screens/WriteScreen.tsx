@@ -244,6 +244,9 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
               styles.input,
               { color: t.body },
               fontStyle(settings.fontKey, settings.fontSize),
+              // iOS는 커서 높이가 줄 간격(lineHeight)을 따라가서, 빈 페이지에서 깜빡이가 너무 커 보인다.
+              // 글이 비어 있을 때만 줄 간격을 빼서 커서를 글자 크기에 맞춘다.
+              Platform.OS === 'ios' && text.length === 0 && { lineHeight: undefined },
               Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
             ]}
             value={text}
