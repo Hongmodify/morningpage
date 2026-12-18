@@ -316,10 +316,12 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
         </View>
       </View>
 
-      <Modal visible={doc !== null} animationType="slide" transparent onRequestClose={() => setDoc(null)}>
+      {/* 배경은 제자리에서 옅어지고 시트만 위아래로 움직인다(애니메이션은 useSheetDrag가 맡음). */}
+      <Modal visible={doc !== null} animationType="none" transparent onRequestClose={docDrag.dismiss}>
         {/* 시트를 Pressable로 감싸면 아이폰에서 안쪽 스크롤이 막혀서, 배경 누르기는 뒤에 따로 깐다. */}
-        <View style={styles.sheetDim}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setDoc(null)} accessibilityLabel="닫기" />
+        <View style={[styles.sheetDim, { backgroundColor: 'transparent' }]}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }, docDrag.dimStyle]} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={docDrag.dismiss} accessibilityLabel="닫기" />
           <Animated.View style={[styles.sheet, { height: Math.round(winH * 0.85), maxHeight: undefined }, docDrag.style]}>
             {/* 손잡이와 제목 부분을 아래로 끌면 닫힌다. */}
             <View {...docDrag.panHandlers} style={{ marginTop: -10, paddingTop: 10, paddingBottom: 4 }}>
@@ -354,7 +356,7 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
             </ScrollView>
             <Pressable
               accessibilityRole="button"
-              onPress={() => setDoc(null)}
+              onPress={docDrag.dismiss}
               style={[styles.sheetBtn, { backgroundColor: t.pill, marginTop: 12, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }]}
             >
               <Text style={[styles.sheetBtnText, { color: t.pillInk }]}>닫기</Text>
