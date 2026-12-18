@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import TimeSheet from '../components/TimeSheet';
 import { copyText, exportEntries, importEntries } from '../backup';
 import { Feather } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { FONT_GROUPS, FONTS, fontStyle, UI } from '../fonts';
 import { applyReminder } from '../notifications';
 import { pad2, WEEKDAYS, writeThemes } from '../theme';
 import Constants from 'expo-constants';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { CONTACT_EMAIL, MIT_TEXT, OFL_TEXT, OPEN_SOURCE, PRIVACY_POLICY } from '../legal';
 
 type Theme = (typeof writeThemes)['light'];
@@ -29,6 +30,7 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
   const [doc, setDoc] = useState<'privacy' | 'oss' | null>(null);
   const version = Constants.expoConfig?.version ?? '1.0.0';
   const { height: winH } = useWindowDimensions();
+  const docDrag = useSheetDrag(doc !== null, () => setDoc(null));
 
   const runExport = async () => {
     setBusy(true);
@@ -318,9 +320,12 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
         {/* 시트를 Pressable로 감싸면 아이폰에서 안쪽 스크롤이 막혀서, 배경 누르기는 뒤에 따로 깐다. */}
         <View style={styles.sheetDim}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setDoc(null)} accessibilityLabel="닫기" />
-          <View style={[styles.sheet, { height: Math.round(winH * 0.85), maxHeight: undefined }]}>
-            <View style={styles.grabber} />
-            <Text style={styles.sheetTitle}>{doc === 'oss' ? '오픈소스 라이선스' : '개인정보처리방침'}</Text>
+          <Animated.View style={[styles.sheet, { height: Math.round(winH * 0.85), maxHeight: undefined }, docDrag.style]}>
+            {/* 손잡이와 제목 부분을 아래로 끌면 닫힌다. */}
+            <View {...docDrag.panHandlers} style={{ marginTop: -10, paddingTop: 10, paddingBottom: 4 }}>
+              <View style={styles.grabber} />
+              <Text style={styles.sheetTitle}>{doc === 'oss' ? '오픈소스 라이선스' : '개인정보처리방침'}</Text>
+            </View>
             <ScrollView style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0, marginTop: 14 }} contentContainerStyle={{ paddingBottom: 12 }}>
               {doc === 'oss'
                 ? [
@@ -354,7 +359,7 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
             >
               <Text style={[styles.sheetBtnText, { color: t.pillInk }]}>닫기</Text>
             </Pressable>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
 

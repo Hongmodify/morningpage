@@ -321,8 +321,9 @@ export default function HistoryScreen({ refreshKey, onOpen, settings, onToday, o
           <Text style={[styles.emptyText, { color: t.sub }]}>
             {selected ? '기록한 글이 없어요.' : `${month.m + 1}월에는 아직 쓴 글이 없어요.`}
           </Text>
-          {selected && (
-            <Pressable accessibilityRole="button" onPress={() => onOpen(selected)} style={[styles.writeBtn, { backgroundColor: t.pill }]}>
+          {/* 날짜를 골랐으면 그날 글을, 아니면 오늘 글을 쓰러 간다. */}
+          {(
+            <Pressable accessibilityRole="button" onPress={() => (selected ? onOpen(selected) : onToday())} style={[styles.writeBtn, { backgroundColor: t.pill }]}>
               <Feather name="edit-3" size={15} color={t.pillInk} />
               <Text style={[styles.writeBtnText, { color: t.pillInk }]}>페이지 채우기</Text>
             </Pressable>

@@ -17,7 +17,7 @@ import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dateKey, getEntry, saveEntry, Settings, wasDeletedSince } from '../storage';
 import { FONTS, fontStyle, UI } from '../fonts';
-import { formatDateFullKo, formatDateShortKo, pad2, writeThemes } from '../theme';
+import { formatDateShortKo, pad2, writeThemes } from '../theme';
 
 type Props = {
   settings: Settings;
@@ -222,10 +222,10 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
         <View style={styles.headRow}>
           <View style={styles.titleBox}>
             <Text accessibilityRole="header" style={[styles.title, { color: t.title }]} numberOfLines={1}>
-              {isToday ? 'Today' : formatDateShortKo(day).split(' ').slice(0, 2).join(' ')}
+              {isToday ? 'Today' : 'Record'}
             </Text>
             <Text style={[styles.date, { color: t.titleSub }]} numberOfLines={1}>
-              {isToday ? formatDateShortKo(day) : formatDateFullKo(day).replace(/ \d+월 \d+일/, '')}
+              {isToday ? formatDateShortKo(day) : pastSub(day)}
             </Text>
           </View>
           {onOpenCalendar && (
@@ -262,8 +262,6 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
             onChangeText={onChange}
             multiline
             autoFocus={!date && text.length === 0 && !fontPanel}
-            placeholder="머릿속에 떠오르는 것을 멈추지 말고 그대로 적어 보세요."
-            placeholderTextColor={t.sub}
             selectionColor={t.ink}
             // 양쪽 정렬은 iOS에서만 적용되고, 안드로이드 입력창은 왼쪽 정렬로 보인다.
             textAlign={'justify' as 'left'}
@@ -272,6 +270,18 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
             spellCheck={false}
             scrollEnabled
           />
+        )}
+        {/* 안내 문구는 입력창 기본 placeholder 대신 따로 그린다. 글꼴마다 행간이 달라지지 않게 150%로 고정. */}
+        {loaded && text.length === 0 && (
+          <Text
+            pointerEvents="none"
+            style={[
+              styles.placeholder,
+              { color: t.sub, fontFamily: fontStyle(settings.fontKey, settings.fontSize).fontFamily, fontSize: fontStyle(settings.fontKey, settings.fontSize).fontSize, lineHeight: Math.round(fontStyle(settings.fontKey, settings.fontSize).fontSize * 1.5) },
+            ]}
+          >
+            머릿속에 떠오르는 것을 멈추지 말고 그대로 적어 보세요.
+          </Text>
         )}
         {/* 아래쪽 글이 흐려지며 사라지는 효과 */}
         <LinearGradient
@@ -395,9 +405,10 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
 
         {/* 글자 수는 머리글 대신 아래 버튼 줄 가운데에 조용히 둔다. */}
         <Pressable style={styles.countBox} onPress={dismiss} accessible={false}>
-          <Text style={[styles.countText, { color: t.ink }]}>
+          {/* 1,000자를 넘으면 좁은 자리에서 줄바꿈되던 문제: 한 줄로 두고 넘치면 글자를 살짝 줄인다. */}
+          <Text style={[styles.countText, { color: t.ink }, count >= 1000 && { fontSize: 12, letterSpacing: -0.2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             {count.toLocaleString()}
-            <Text style={{ color: t.sub }}> / {settings.goalChars.toLocaleString()}자</Text>
+            <Text style={{ color: t.sub }}> / {settings.goalChars.toLocaleString()}{count >= 1000 ? '' : '자'}</Text>
           </Text>
           <View style={[styles.progressTrack, { backgroundColor: t.line }]}>
             <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: t.ink }]} />
@@ -432,6 +443,12 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   );
 }
 
+// 지난 날 화면: 오늘 쓰기처럼 큰 제목(Record) 아래 날짜 한 줄. 올해가 아니면 연도를 앞에 붙인다.
+function pastSub(key: string) {
+  const y = Number(key.slice(0, 4));
+  return y === new Date().getFullYear() ? formatDateShortKo(key) : `${y}년 ${formatDateShortKo(key)}`;
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { paddingHorizontal: 28, paddingTop: 12, paddingBottom: 18 },
@@ -460,6 +477,7 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 90 },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 90 },
+  placeholder: { position: 'absolute', left: 24, right: 24, top: 24 },
   panel: { marginHorizontal: 16, marginBottom: 12, borderRadius: 26, paddingVertical: 12, overflow: 'hidden' },
   fontChip: { height: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
   chipFade: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 36 },
