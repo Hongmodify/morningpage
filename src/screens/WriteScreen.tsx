@@ -15,7 +15,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { dateKey, getEntry, saveEntry, Settings } from '../storage';
+import { dateKey, getEntry, saveEntry, Settings, wasDeletedSince } from '../storage';
 import { FONTS, fontStyle, UI } from '../fonts';
 import { formatDateFullKo, formatDateShortKo, pad2, writeThemes } from '../theme';
 
@@ -42,6 +42,9 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);
   const [fontPanel, setFontPanel] = useState(false);
+  // 이 글을 불러오거나 마지막으로 고친 시각. 그 뒤에 지워졌으면 저장하지 않는다.
+  const touchedAt = useRef(Date.now());
+  const mayKeep = (d: string) => !wasDeletedSince(d, touchedAt.current);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef({ text, elapsed });
   latest.current = { text, elapsed };
@@ -117,6 +120,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
     setRunning(false);
     getEntry(day).then((e) => {
       if (!alive) return;
+      touchedAt.current = Date.now();
       setText(e?.text ?? '');
       setElapsed(e?.elapsedSec ?? 0);
       setLoaded(true);
@@ -138,6 +142,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
       clearTimeout(timer.current);
       timer.current = null;
     }
+    if (!mayKeep(day)) return;
     await saveEntry(day, latest.current.text, latest.current.elapsed);
     setStatus('saved');
     onSaved?.();
@@ -154,7 +159,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
     return () => {
       sub.remove();
       if (timer.current) flush();
-      else if (isToday && latest.current.elapsed) saveEntry(day, latest.current.text, latest.current.elapsed);
+      else if (isToday && latest.current.elapsed && mayKeep(day)) saveEntry(day, latest.current.text, latest.current.elapsed);
     };
   }, [flush, day, isToday]);
 
@@ -165,6 +170,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   };
 
   const onChange = (v: string) => {
+    touchedAt.current = Date.now();
     setText(v);
     if (timeMode && !running && elapsed < goalSec) setRunning(true);
     scheduleSave();

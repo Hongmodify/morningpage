@@ -63,7 +63,18 @@ export function dateKey(d: Date = new Date()): string {
 
 // 일기 저장은 플랫폼마다 다르다.
 // 휴대폰: 기기 안 SQLite 데이터베이스(entries.ts). 웹 미리보기: 브라우저 저장소(entries.web.ts).
-export { getEntry, saveEntry, deleteEntry, listEntries, mergeEntries } from './entries';
+export { getEntry, saveEntry, listEntries, mergeEntries } from './entries';
+import { deleteEntry as removeEntry } from './entries';
+
+// 지운 날짜와 시각. 열려 있던 쓰기 화면이 닫히면서(또는 앱이 뒤로 가면서) 지운 글을 다시 저장하는 것을 막는다.
+const deletedAt = new Map<string, number>();
+export async function deleteEntry(date: string): Promise<void> {
+  deletedAt.set(date, Date.now());
+  await removeEntry(date);
+}
+export function wasDeletedSince(date: string, since: number): boolean {
+  return (deletedAt.get(date) ?? 0) >= since;
+}
 
 export async function getSettings(): Promise<Settings> {
   const raw = await AsyncStorage.getItem(SETTINGS_KEY);
