@@ -9,7 +9,6 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.hongmodify.morningpage",
-      "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -53,7 +52,6 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.hongmodify.morningpage",
       "allowBackup": true,
-      "versionCode": 1,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -95,6 +93,12 @@
       ]
     ],
     "scheme": "morningpage",
-    "description": "아침마다 생각을 비우는 모닝페이지 일기. 글은 기기에만 저장돼요."
+    "description": "아침마다 생각을 비우는 모닝페이지 일기. 글은 기기에만 저장돼요.",
+    "owner": "hongmodify",
+    "extra": {
+      "eas": {
+        "projectId": "f0f90f81-431f-4607-ab36-b886f510ff6e"
+      }
+    }
   }
 }
