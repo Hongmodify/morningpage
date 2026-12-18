@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { useFonts } from 'expo-font';
+import { Feather } from '@expo/vector-icons';
+import { deleteEntry, getSettings, saveSettings, Settings } from './src/storage';
+import { FONT_ASSETS, UI } from './src/fonts';
+import { colors, writeThemes } from './src/theme';
+import WriteScreen from './src/screens/WriteScreen';
+import HistoryScreen from './src/screens/HistoryScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
+import './src/notifications';
+
+// 하단 탭 없이 오늘 쓰기가 첫 화면이다. 기록과 설정은 쓰기 화면 오른쪽 위 아이콘으로 연다.
+type Screen = 'write' | 'calendar' | 'settings';
+
+export default function App() {
+  const [fontsLoaded] = useFonts({ ...FONT_ASSETS, ...Feather.font });
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [screen, setScreen] = useState<Screen>('write');
+  const [openDate, setOpenDate] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  // 지우기 확인 창. Alert는 웹에서 버튼이 안 떠서 앱 안에 직접 그린다.
+  const [confirmDate, setConfirmDate] = useState<string | null>(null);
+
+  useEffect(() => {
+    getSettings().then(setSettings);
+  }, []);
+
+  const changeSettings = useCallback((s: Settings) => {
+    setSettings(s);
+    saveSettings(s);
+  }, []);
+
+  const bump = useCallback(() => setRefreshKey((k) => k + 1), []);
+
+  // 안드로이드 뒤로가기: 확인 창 → 지난 글 → 기록·설정 → 오늘 쓰기 순으로 닫고, 오늘 쓰기에서만 앱을 나간다.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (confirmDate) {
+        setConfirmDate(null);
+        return true;
+      }
+      if (openDate) {
+        setOpenDate(null);
+        bump();
+        return true;
+      }
+      if (screen !== 'write') {
+        setScreen('write');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [confirmDate, openDate, screen, bump]);
+
+  // 글꼴을 불러오는 동안에도 쓰기 화면과 같은 바탕색을 보여 깜빡임을 줄인다.
+  if (!fontsLoaded || !settings) return <View style={{ flex: 1, backgroundColor: writeThemes.light.bg }} />;
+
+  const confirmDelete = (date: string) => setConfirmDate(date);
+  const doDelete = async () => {
+    if (!confirmDate) return;
+    await deleteEntry(confirmDate);
+    setConfirmDate(null);
+    setOpenDate(null);
+    bump();
+  };
+
+  const writing = !!openDate || screen === 'write';
+  // 기록(달력) 화면도 쓰기 화면과 같은 회색·검정 색을 쓴다.
+  const grayLook = writing || screen === 'calendar' || screen === 'settings';
+  const wt = writeThemes[settings.theme] ?? writeThemes.light;
+  const bg = grayLook ? wt.bg : colors.bg;
+
+  const header = (title: string, back: string, onBack: () => void, right?: React.ReactNode) => (
+    <View style={styles.subHeader}>
+      {/* 돌아가기는 화살표만 둔다. 어디로 가는지는 읽기 도구용 이름으로만 알린다. */}
+      <Pressable accessibilityRole="button" accessibilityLabel={`${back}(으)로 돌아가기`} onPress={onBack} hitSlop={10} style={styles.back}>
+        <Feather name="chevron-left" size={24} color={grayLook ? wt.icon : colors.ink} />
+      </Pressable>
+      <View style={styles.right}>{right}</View>
+    </View>
+  );
+
+  let body;
+  if (openDate) {
+    body = (
+      <View style={{ flex: 1 }}>
+        {header('', '기록', () => {
+          setOpenDate(null);
+          bump();
+        }, (
+          <Pressable accessibilityRole="button" onPress={() => confirmDelete(openDate)} hitSlop={10}>
+            <Text style={[styles.backText, { color: '#CE1612' }]}>기록 삭제</Text>
+          </Pressable>
+        ))}
+        <WriteScreen key={openDate} settings={settings} date={openDate} onSaved={bump} onSettings={changeSettings} />
+      </View>
+    );
+  } else if (screen === 'calendar') {
+    body = (
+      <View style={{ flex: 1 }}>
+        <HistoryScreen
+          settings={settings}
+          refreshKey={refreshKey}
+          onOpen={setOpenDate}
+          onToday={() => setScreen('write')}
+          onOpenSettings={() => setScreen('settings')}
+        />
+      </View>
+    );
+  } else if (screen === 'settings') {
+    body = (
+      <View style={{ flex: 1 }}>
+        <SettingsScreen
+          settings={settings}
+          onChange={changeSettings}
+          onToday={() => setScreen('write')}
+          onOpenRecord={() => setScreen('calendar')}
+          onDataChanged={bump}
+        />
+      </View>
+    );
+  } else {
+    body = (
+      <WriteScreen
+        settings={settings}
+        onSaved={bump}
+        onSettings={changeSettings}
+        onOpenCalendar={() => setScreen('calendar')}
+        onOpenSettings={() => setScreen('settings')}
+      />
+    );
+  }
+
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView
+        style={[styles.root, { backgroundColor: bg }]}
+        edges={writing || screen === 'calendar' || screen === 'settings' ? ['top'] : ['top', 'bottom']}
+      >
+        <StatusBar style={grayLook && settings.theme === 'dark' ? 'light' : 'dark'} />
+        {body}
+        {confirmDate && (
+          <View style={styles.dim}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setConfirmDate(null)} accessibilityLabel="닫기" />
+            <View style={[styles.dialog, { backgroundColor: wt.paper }]} accessibilityViewIsModal>
+              <Text style={[styles.dialogTitle, { color: wt.title }]}>기록을 지울까요?</Text>
+              <Text style={[styles.dialogBody, { color: wt.titleSub }]}>지운 글은 되돌릴 수 없어요.</Text>
+              <View style={styles.dialogRow}>
+                <Pressable accessibilityRole="button" onPress={() => setConfirmDate(null)} style={[styles.dialogBtn, { backgroundColor: wt.bg }]}>
+                  <Text style={[styles.dialogBtnText, { color: wt.title }]}>취소</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={doDelete} style={[styles.dialogBtn, { backgroundColor: wt.pill }]}>
+                  <Text style={[styles.dialogBtnText, { color: wt.pillInk }]}>지우기</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        )}
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  subHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  back: { flexDirection: 'row', alignItems: 'center', minWidth: 80 },
+  backText: { fontFamily: UI.regular, fontSize: 16 },
+  title: { fontFamily: UI.semibold, fontSize: 17 },
+  right: { minWidth: 80, alignItems: 'flex-end' },
+  dim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center', padding: 32 },
+  dialog: { width: '100%', maxWidth: 340, borderRadius: 26, padding: 24 },
+  dialogTitle: { fontFamily: UI.semibold, fontSize: 17 },
+  dialogBody: { fontFamily: UI.regular, fontSize: 14, marginTop: 8 },
+  dialogRow: { flexDirection: 'row', gap: 8, marginTop: 22 },
+  dialogBtn: { flex: 1, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  dialogBtnText: { fontFamily: UI.semibold, fontSize: 15 },
+});
