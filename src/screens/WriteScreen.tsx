@@ -240,6 +240,9 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
       <View style={{ flex: 1 }}>
         {loaded && (
           <TextInput
+            // 아이폰은 이미 적힌 글의 글꼴·크기·색을 바꿔도 화면에 반영하지 않는 문제가 있어,
+            // 글꼴·크기·테마가 바뀌면 입력창을 새로 그린다(글은 그대로 남는다).
+            key={`${settings.fontKey}-${settings.fontSize}-${settings.theme}`}
             style={[
               styles.input,
               { color: t.body },
@@ -252,7 +255,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
             value={text}
             onChangeText={onChange}
             multiline
-            autoFocus={!date && text.length === 0}
+            autoFocus={!date && text.length === 0 && !fontPanel}
             placeholder="머릿속에 떠오르는 것을 멈추지 말고 그대로 적어 보세요."
             placeholderTextColor={t.sub}
             selectionColor={t.ink}

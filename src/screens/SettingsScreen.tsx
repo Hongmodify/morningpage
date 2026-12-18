@@ -315,8 +315,10 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
       </View>
 
       <Modal visible={doc !== null} animationType="slide" transparent onRequestClose={() => setDoc(null)}>
-        <Pressable style={styles.sheetDim} onPress={() => setDoc(null)}>
-          <Pressable style={[styles.sheet, { height: Math.round(winH * 0.85), maxHeight: undefined }]} onPress={() => {}}>
+        {/* 시트를 Pressable로 감싸면 아이폰에서 안쪽 스크롤이 막혀서, 배경 누르기는 뒤에 따로 깐다. */}
+        <View style={styles.sheetDim}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setDoc(null)} accessibilityLabel="닫기" />
+          <View style={[styles.sheet, { height: Math.round(winH * 0.85), maxHeight: undefined }]}>
             <View style={styles.grabber} />
             <Text style={styles.sheetTitle}>{doc === 'oss' ? '오픈소스 라이선스' : '개인정보처리방침'}</Text>
             <ScrollView style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0, marginTop: 14 }} contentContainerStyle={{ paddingBottom: 12 }}>
@@ -352,8 +354,8 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
             >
               <Text style={[styles.sheetBtnText, { color: t.pillInk }]}>닫기</Text>
             </Pressable>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       <Text style={styles.footer}>

@@ -78,30 +78,56 @@ function Wheel({
 }) {
   const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const y = useRef(index * ITEM); // 지금 스크롤 위치
+  const liveRef = useRef(index);
   const [live, setLive] = useState(index);
+  const clamp = (i: number) => Math.max(0, Math.min(items.length - 1, i));
 
-  // 처음 열릴 때와 값이 밖에서 바뀔 때 그 줄로 옮긴다.
+  const show = (i: number) => {
+    if (liveRef.current === i) return;
+    liveRef.current = i;
+    setLive(i);
+  };
+
+  // 처음 열릴 때와 값이 밖에서 바뀔 때만 그 줄로 옮긴다. 이미 그 줄에 있으면 건드리지 않는다
+  // (아이폰에서 손으로 굴리는 중에 다시 scrollTo를 부르면 휠이 계속 튀며 돌아간다).
   useEffect(() => {
-    setLive(index);
-    const id = setTimeout(() => ref.current?.scrollTo({ y: index * ITEM, animated: false }), 0);
+    show(index);
+    if (Math.round(y.current / ITEM) === index) return;
+    const id = setTimeout(() => {
+      y.current = index * ITEM;
+      ref.current?.scrollTo({ y: index * ITEM, animated: false });
+    }, 0);
     return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
-  const pick = (i: number, animated = true) => {
-    const c = Math.max(0, Math.min(items.length - 1, i));
-    ref.current?.scrollTo({ y: c * ITEM, animated });
-    setLive(c);
+  // 멈춘 자리의 값을 고른다. 스크롤 위치는 snapToInterval이 이미 맞춰 두므로 다시 움직이지 않는다.
+  const commit = () => {
+    const c = clamp(Math.round(y.current / ITEM));
+    show(c);
     if (c !== index) onChange(c);
   };
 
+  // 줄을 직접 누른 경우에만 그 줄로 굴려 준다.
+  const tap = (i: number) => {
+    const c = clamp(i);
+    y.current = c * ITEM;
+    ref.current?.scrollTo({ y: c * ITEM, animated: true });
+    show(c);
+    if (c !== index) onChange(c);
+  };
+
+  const later = (ms: number, fn: () => void) => {
+    if (settle.current) clearTimeout(settle.current);
+    settle.current = setTimeout(fn, ms);
+  };
+
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = e.nativeEvent.contentOffset.y;
-    setLive(Math.max(0, Math.min(items.length - 1, Math.round(y / ITEM))));
+    y.current = e.nativeEvent.contentOffset.y;
+    show(clamp(Math.round(y.current / ITEM)));
     // 웹은 스크롤이 멈춘 뒤 가까운 줄에 맞춘다.
-    if (Platform.OS === 'web') {
-      if (settle.current) clearTimeout(settle.current);
-      settle.current = setTimeout(() => pick(Math.round(y / ITEM)), 120);
-    }
+    if (Platform.OS === 'web') later(120, () => tap(Math.round(y.current / ITEM)));
   };
 
   return (
@@ -114,13 +140,23 @@ function Wheel({
         decelerationRate="fast"
         scrollEventThrottle={16}
         onScroll={onScroll}
-        onMomentumScrollEnd={(e) => pick(Math.round(e.nativeEvent.contentOffset.y / ITEM))}
+        onMomentumScrollBegin={() => settle.current && clearTimeout(settle.current)}
+        onMomentumScrollEnd={(e) => {
+          y.current = e.nativeEvent.contentOffset.y;
+          commit();
+        }}
+        // 손을 떼고 관성 없이 멈춘 경우: 잠깐 기다렸다가(관성이 시작되면 취소) 값을 고른다.
+        onScrollEndDrag={(e) => {
+          y.current = e.nativeEvent.contentOffset.y;
+          if (Platform.OS !== 'web') later(150, commit);
+        }}
+        contentOffset={{ x: 0, y: index * ITEM }}
         contentContainerStyle={{ paddingVertical: ITEM * Math.floor(VISIBLE / 2) }}
       >
         {items.map((it, i) => {
           const d = Math.abs(i - live);
           return (
-            <Pressable key={it} onPress={() => pick(i)} style={styles.item} accessibilityRole="button" accessibilityLabel={it}>
+            <Pressable key={it} onPress={() => tap(i)} style={styles.item} accessibilityRole="button" accessibilityLabel={it}>
               <Text
                 style={[
                   styles.itemText,

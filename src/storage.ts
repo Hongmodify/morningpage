@@ -1,3 +1,4 @@
+import { FONTS } from './fonts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // 하루에 한 편. 키는 기기 현지 날짜 'YYYY-MM-DD'.
@@ -66,7 +67,13 @@ export { getEntry, saveEntry, deleteEntry, listEntries, mergeEntries } from './e
 
 export async function getSettings(): Promise<Settings> {
   const raw = await AsyncStorage.getItem(SETTINGS_KEY);
-  return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS;
+  if (!raw) return DEFAULT_SETTINGS;
+  const s: Settings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  // 예전 버전에서 저장한 값이 지금 목록에 없으면 기본값으로 되돌린다(선택 표시가 사라지는 문제 방지).
+  if (!FONTS.some((f) => f.key === s.fontKey)) s.fontKey = DEFAULT_SETTINGS.fontKey;
+  if (s.theme !== 'light' && s.theme !== 'dark') s.theme = DEFAULT_SETTINGS.theme;
+  if (typeof s.fontSize !== 'number' || s.fontSize < 14 || s.fontSize > 28) s.fontSize = DEFAULT_SETTINGS.fontSize;
+  return s;
 }
 
 export async function saveSettings(s: Settings): Promise<void> {
