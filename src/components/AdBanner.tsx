@@ -23,7 +23,9 @@ try {
 
 let started: Promise<unknown> | null = null;
 
-export default function AdBanner() {
+type Props = { background: string; bottomInset: number };
+
+export default function AdBanner({ background, bottomInset }: Props) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -33,17 +35,19 @@ export default function AdBanner() {
     started.then(() => setReady(true)).catch(() => setFailed(true));
   }, []);
 
-  if (!Ads || !ready || failed) return null;
+  if (!Ads || !ready || failed) return <View style={{ height: bottomInset }} />;
   const { BannerAd, BannerAdSize, TestIds } = Ads;
+  // 배너는 화면 너비로 요청하지만, 구글이 더 좁은 광고를 줄 때가 있다.
+  // 그때도 양옆이 비어 보이지 않게 화면 맨 아래까지 한 색으로 채운다.
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { backgroundColor: background, paddingBottom: bottomInset }]}>
       <BannerAd
         unitId={
           __DEV__
             ? TestIds.ADAPTIVE_BANNER
             : (Platform.OS === 'android' ? ANDROID_UNIT : IOS_UNIT) ?? TestIds.ADAPTIVE_BANNER
         }
-        size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+        size={BannerAdSize.LARGE_ANCHORED_ADAPTIVE_BANNER}
         requestOptions={{ requestNonPersonalizedAdsOnly: true }}
         onAdFailedToLoad={() => setFailed(true)}
       />
@@ -52,5 +56,5 @@ export default function AdBanner() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center' },
+  wrap: { width: '100%', alignItems: 'center' },
 });

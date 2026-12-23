@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import AdBanner from '../components/AdBanner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +19,12 @@ type Props = {
 
 // 글을 열었다 돌아와도 보던 달과 펼침 상태를 그대로 보여 주려고 화면 밖에 기억해 둔다.
 let remembered: { y: number; m: number; anchor: string; open: boolean } | null = null;
+
+// 쓴 날 점. 안드로이드에서 작은 View의 둥근 모서리가 네모로 보여서 동그라미 그림을 쓴다.
+function Dot({ size, color }: { size: number; color: string | null }) {
+  if (!color) return <View style={{ width: size, height: size }} />;
+  return <Image source={require('../../assets/dot.png')} tintColor={color} fadeDuration={0} style={{ width: size, height: size }} />;
+}
 
 function charCount(e: Entry) {
   return e.text.replace(/\s/g, '').length;
@@ -155,7 +161,9 @@ export default function HistoryScreen({ refreshKey, onOpen, settings, onToday, o
             {d.getDate()}
           </Text>
         </View>
-        <View style={[styles.mark, { backgroundColor: done ? t.pill : 'transparent' }]} />
+        <View style={styles.mark}>
+          <Dot size={6} color={done ? t.pill : null} />
+        </View>
       </Pressable>
     );
   };
@@ -164,7 +172,7 @@ export default function HistoryScreen({ refreshKey, onOpen, settings, onToday, o
   const shown = selected ? (selectedEntry ? [selectedEntry] : []) : monthEntries;
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingBottom: insets.bottom }}>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
       {/* 오늘 쓰기와 같은 헤드라인: 큰 제목 아래 작은 글, 오른쪽에 아이콘 */}
       <View style={styles.header}>
@@ -264,7 +272,7 @@ export default function HistoryScreen({ refreshKey, onOpen, settings, onToday, o
                     <Text style={[styles.monthCellText, { color: on ? t.pillInk : t.ink }, future && { color: t.sub, opacity: 0.45 }]}>
                       {m + 1}월
                     </Text>
-                    <View style={[styles.dot, { backgroundColor: has ? (on ? t.pillInk : t.pill) : 'transparent' }]} />
+                    <Dot size={5} color={has ? (on ? t.pillInk : t.pill) : null} />
                   </Pressable>
                 );
               })}
@@ -356,7 +364,7 @@ export default function HistoryScreen({ refreshKey, onOpen, settings, onToday, o
       )}
     </ScrollView>
     {/* 배너 광고는 기록 화면 아래에만 둔다. */}
-    <AdBanner />
+    <AdBanner background={t.paper} bottomInset={insets.bottom} />
     </View>
   );
 }
@@ -382,7 +390,7 @@ const styles = StyleSheet.create({
   weekday: { flex: 1, textAlign: 'center', fontFamily: UI.regular, fontSize: 12, paddingVertical: 6 },
   cell: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' },
   day: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  mark: { width: 5, height: 5, borderRadius: 2.5, marginTop: 3 },
+  mark: { marginTop: 3 },
   dayNum: { fontFamily: UI.regular, fontSize: 15 },
   toggle: { alignSelf: 'center', paddingVertical: 4, paddingHorizontal: 16 },
   picker: { paddingBottom: 12 },
@@ -391,7 +399,6 @@ const styles = StyleSheet.create({
   monthGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   monthCell: { width: '25%', height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', gap: 4 },
   monthCellText: { fontFamily: UI.medium, fontSize: 15 },
-  dot: { width: 4, height: 4, borderRadius: 2 },
   stats: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10, paddingTop: 8, paddingBottom: 2 },
   statText: { fontFamily: UI.regular, fontSize: 13 },
   statStrong: { fontFamily: UI.semibold },

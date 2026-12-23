@@ -10,6 +10,7 @@ import { colors, writeThemes } from './src/theme';
 import WriteScreen from './src/screens/WriteScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import { stopTimer } from './src/writeTimer';
 import './src/notifications';
 
 // 하단 탭 없이 오늘 쓰기가 첫 화면이다. 기록과 설정은 쓰기 화면 오른쪽 위 아이콘으로 연다.
@@ -62,6 +63,7 @@ export default function App() {
   const confirmDelete = (date: string) => setConfirmDate(date);
   const doDelete = async () => {
     if (!confirmDate) return;
+    stopTimer(confirmDate);
     await deleteEntry(confirmDate);
     setConfirmDate(null);
     setOpenDate(null);
