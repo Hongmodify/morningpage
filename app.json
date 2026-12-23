@@ -50,7 +50,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.hongmodify.morningpage",
+      "package": "morningpages.com",
       "allowBackup": true,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -88,6 +88,14 @@
           "dark": {
             "image": "./assets/splash-icon-dark.png",
             "backgroundColor": "#141414"
+          }
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }"
           }
         }
       ]
