@@ -114,9 +114,9 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
           <Switch
             value={settings.reminderEnabled}
             onValueChange={(v) => update({ reminderEnabled: v }, true)}
-            trackColor={{ true: t.pill, false: t.line }}
-            thumbColor={Platform.OS === 'android' ? t.paper : undefined}
-            {...(Platform.OS === 'web' ? { activeThumbColor: t.paper } : {})}
+            trackColor={{ true: t.switchOn, false: t.switchOff }}
+            thumbColor={Platform.OS === 'android' ? (settings.reminderEnabled ? '#FFFFFF' : t.switchThumbOff) : undefined}
+            {...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF', thumbColor: t.switchThumbOff } : {})}
           />
         </View>
         <View style={[styles.days, !settings.reminderEnabled && styles.dim]}>

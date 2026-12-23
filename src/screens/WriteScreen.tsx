@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,6 +11,9 @@ import {
   Vibration,
   View,
 } from 'react-native';
+import SizeSlider from '../components/SizeSlider';
+import { useKeyboardLift } from '../hooks/useKeyboardLift';
+import { runningSeconds, startTimer, stopTimer } from '../writeTimer';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,10 +40,12 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   const [text, setText] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<'saved' | 'saving' | 'idle'>('idle');
-  // 타이머: 오늘 쓴 누적 시간. 처음 글자를 치면 시작하고, 앱이 뒤로 가면 멈춘다.
+  // 타이머: 오늘 쓴 누적 시간. 처음 글자를 치면 시작하고, 기록·설정에 다녀와도 이어진다.
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);
   const [fontPanel, setFontPanel] = useState(false);
+  // 글자 크기 막대를 끄는 동안의 크기. 손을 떼면 설정에 저장하고 비운다.
+  const [slideSize, setSlideSize] = useState<number | null>(null);
   // 이 글을 불러오거나 마지막으로 고친 시각. 그 뒤에 지워졌으면 저장하지 않는다.
   const touchedAt = useRef(Date.now());
   const mayKeep = (d: string) => !wasDeletedSince(d, touchedAt.current);
@@ -52,15 +56,21 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   const t = writeThemes[settings.theme] ?? writeThemes.light;
   // 흰 카드가 화면 맨 아래까지 닿도록, 홈 막대 영역 여백은 카드 안에서 준다.
   const bottomInset = useSafeAreaInsets().bottom;
+  const keyboardLift = useKeyboardLift();
+  const keyboardUp = keyboardLift > 0;
   const isToday = !date || date === dateKey();
   // 타이머는 오늘 글에서만 흐른다. 분량은 위쪽에 늘 보인다.
   const timeMode = isToday;
   const goalSec = settings.goalMinutes * 60;
+  const inputFont = fontStyle(settings.fontKey, slideSize ?? settings.fontSize);
+  // 키보드와 글씨체 창이 함께 떠 있으면 글 쓸 자리가 거의 없어서, 키보드가 올라오면 글씨체 창을 닫는다.
+  useEffect(() => {
+    if (keyboardUp) setFontPanel(false);
+  }, [keyboardUp]);
   const dismiss = () => {
     Keyboard.dismiss();
     setFontPanel(false);
   };
-  const trackW = useRef(1);
   const fontScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const dragged = useRef(false);
 
@@ -98,11 +108,6 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
       window.removeEventListener('mouseup', onUp);
     };
   }, [fontPanel]);
-  const sizeAt = (x: number) => {
-    const r = Math.min(1, Math.max(0, x / trackW.current));
-    const size = Math.round(14 + r * 14);
-    if (size !== settings.fontSize) set({ fontSize: size });
-  };
   const set = (patch: Partial<Settings>) => onSettings?.({ ...settings, ...patch });
 
   // 자정을 넘기거나 다음 날 앱을 다시 열면 새 날짜로 바꾼다.
@@ -122,7 +127,10 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
       if (!alive) return;
       touchedAt.current = Date.now();
       setText(e?.text ?? '');
-      setElapsed(e?.elapsedSec ?? 0);
+      // 다른 화면에 다녀오는 동안 흐르던 타이머가 있으면 이어받는다.
+      const going = runningSeconds(day);
+      setElapsed(going ?? e?.elapsedSec ?? 0);
+      setRunning(going !== null);
       setLoaded(true);
       setStatus(e ? 'saved' : 'idle');
     });
@@ -133,9 +141,9 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
 
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => setElapsed((x) => x + 1), 1000);
+    const id = setInterval(() => setElapsed((x) => runningSeconds(day) ?? x), 250);
     return () => clearInterval(id);
-  }, [running]);
+  }, [running, day]);
 
   const flush = useCallback(async () => {
     if (timer.current) {
@@ -148,11 +156,10 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
     onSaved?.();
   }, [day, onSaved]);
 
-  // 앱이 백그라운드로 가면 타이머를 멈추고 바로 저장한다.
+  // 앱이 백그라운드로 가면 바로 저장한다. 타이머는 writeTimer가 멈췄다가 돌아오면 이어 준다.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       if (s !== 'active') {
-        setRunning(false);
         if (latest.current.text || latest.current.elapsed) flush();
       }
     });
@@ -172,19 +179,28 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   const onChange = (v: string) => {
     touchedAt.current = Date.now();
     setText(v);
-    if (timeMode && !running && elapsed < goalSec) setRunning(true);
+    if (timeMode && !running && elapsed < goalSec) {
+      startTimer(day, elapsed);
+      setRunning(true);
+    }
     scheduleSave();
   };
 
   const toggleTimer = () => {
     if (!timeMode) return;
-    setRunning((r) => !r);
+    if (running) stopTimer(day);
+    else startTimer(day, elapsed);
+    setRunning(!running);
     scheduleSave();
   };
 
   // 목표 시간이 되는 순간 짧게 한 번 진동한다. 글쓰기는 막지 않는다.
+  const prevElapsed = useRef(elapsed);
   useEffect(() => {
-    if (running && timeMode && elapsed === goalSec) Vibration.vibrate(300);
+    const before = prevElapsed.current;
+    prevElapsed.current = elapsed;
+    // 1초씩 흐를 때만 본다. 다른 화면에서 돌아와 시간이 훌쩍 뛴 경우는 지난 일이라 울리지 않는다.
+    if (running && timeMode && before < goalSec && elapsed >= goalSec && elapsed - before <= 2) Vibration.vibrate(300);
   }, [running, timeMode, elapsed, goalSec]);
 
   const count = text.replace(/\s/g, '').length;
@@ -207,15 +223,10 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
         ? '저장 중…'
         : status === 'saved'
           ? '저장됨'
-          : timeMode
-            ? '쓰면 타이머 시작'
-            : '';
+          : '';
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.root, { backgroundColor: t.bg }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <View style={[styles.root, { backgroundColor: t.bg }]}>
       {/* 글 밖(위쪽 날짜 부분, 아래 버튼 사이 빈 곳)을 누르면 키보드가 내려간다. */}
       <Pressable style={styles.header} onPress={dismiss} accessible={false}>
         {/* 피그마 시안: 큰 "Today" 제목 아래 작은 날짜, 오른쪽에 달력·설정 아이콘 */}
@@ -242,7 +253,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
       </Pressable>
 
       {/* 글 쓰는 곳만 흰 카드로 띄워 위쪽 정보와 위계를 나눈다. */}
-      <View style={[styles.card, { backgroundColor: t.paper, marginBottom: Math.max(12, bottomInset) }]}>
+      <View style={[styles.card, { backgroundColor: t.paper, marginBottom: keyboardUp ? keyboardLift + 8 : Math.max(12, bottomInset) }]}>
       <View style={{ flex: 1 }}>
         {loaded && (
           <TextInput
@@ -252,7 +263,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
             style={[
               styles.input,
               { color: t.body },
-              fontStyle(settings.fontKey, settings.fontSize),
+              inputFont,
               // iOS는 커서 높이가 줄 간격(lineHeight)을 따라가서, 빈 페이지에서 깜빡이가 너무 커 보인다.
               // 글이 비어 있을 때만 줄 간격을 빼서 커서를 글자 크기에 맞춘다.
               Platform.OS === 'ios' && text.length === 0 && { lineHeight: undefined },
@@ -277,7 +288,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
             pointerEvents="none"
             style={[
               styles.placeholder,
-              { color: t.sub, fontFamily: fontStyle(settings.fontKey, settings.fontSize).fontFamily, fontSize: fontStyle(settings.fontKey, settings.fontSize).fontSize, lineHeight: Math.round(fontStyle(settings.fontKey, settings.fontSize).fontSize * 1.5) },
+              { color: t.sub, fontFamily: inputFont.fontFamily, fontSize: inputFont.fontSize, lineHeight: Math.round(inputFont.fontSize * 1.5) },
             ]}
           >
             머릿속에 떠오르는 것을 멈추지 말고 그대로 적어 보세요.
@@ -344,42 +355,18 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
               <Text style={[styles.sizeBtn, { color: t.pillInk, fontSize: 15 }]}>가</Text>
             </Pressable>
             {/* 막대를 누르거나 끌어서 글자 크기를 바꾼다(14~28). */}
-            <View
-              style={styles.sizeHit}
-              onLayout={(e) => (trackW.current = e.nativeEvent.layout.width)}
-              onStartShouldSetResponder={() => true}
-              onMoveShouldSetResponder={() => true}
-              onResponderTerminationRequest={() => false}
-              onResponderGrant={(e) => sizeAt(e.nativeEvent.locationX)}
-              onResponderMove={(e) => sizeAt(e.nativeEvent.locationX)}
-              accessibilityRole="adjustable"
-              accessibilityLabel={`글자 크기 ${settings.fontSize}`}
-              accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-              onAccessibilityAction={(e) =>
-                set({
-                  fontSize:
-                    e.nativeEvent.actionName === 'increment'
-                      ? Math.min(28, settings.fontSize + 1)
-                      : Math.max(14, settings.fontSize - 1),
-                })
-              }
-            >
-              <View pointerEvents="none" style={[styles.sizeTrack, { backgroundColor: t.pillSub }]}>
-                <View
-                  style={[
-                    styles.sizeFill,
-                    { width: `${((settings.fontSize - 14) / 14) * 100}%`, backgroundColor: t.pillInk },
-                  ]}
-                />
-              </View>
-              <View
-                pointerEvents="none"
-                style={[
-                  styles.sizeThumb,
-                  { left: `${((settings.fontSize - 14) / 14) * 100}%`, backgroundColor: t.pillInk },
-                ]}
-              />
-            </View>
+            <SizeSlider
+              value={settings.fontSize}
+              min={14}
+              max={28}
+              trackColor={t.pillSub}
+              color={t.pillInk}
+              onSlide={setSlideSize}
+              onDone={(v) => {
+                setSlideSize(null);
+                if (v !== settings.fontSize) set({ fontSize: v });
+              }}
+            />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="글자 크게"
@@ -413,25 +400,42 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
           <View style={[styles.progressTrack, { backgroundColor: t.line }]}>
             <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: t.ink }]} />
           </View>
-          {/* 저장됨, 타이머 안내 같은 짧은 상태는 글자 수 바로 아래에 작게 보인다. */}
-          <Text style={[styles.status, { color: t.sub }]} numberOfLines={1}>
-            {statusText}
-          </Text>
+          {/* 저장됨 같은 짧은 상태는 글자 수 바로 아래에 작게 보인다. */}
+          {statusText !== '' && (
+            <Text style={[styles.status, { color: t.sub }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+              {statusText}
+            </Text>
+          )}
         </Pressable>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={settings.theme === 'dark' ? '밝게' : '어둡게'}
-          onPress={() => set({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}
-          style={[styles.circle, { backgroundColor: t.pill }]}
-        >
-          <Feather name={settings.theme === 'dark' ? 'moon' : 'sun'} size={22} color={t.pillInk} />
-        </Pressable>
+        {/* 자리가 좁아서, 키보드가 올라와 있을 때는 밝기 버튼 자리에 키보드 내리기 버튼을 둔다. */}
+        {keyboardUp ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="키보드 내리기"
+            onPress={dismiss}
+            style={[styles.circle, { backgroundColor: t.pill }]}
+          >
+            <Feather name="chevron-down" size={24} color={t.pillInk} />
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={settings.theme === 'dark' ? '밝게' : '어둡게'}
+            onPress={() => set({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}
+            style={[styles.circle, { backgroundColor: t.pill }]}
+          >
+            <Feather name={settings.theme === 'dark' ? 'moon' : 'sun'} size={22} color={t.pillInk} />
+          </Pressable>
+        )}
 
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="글씨체"
-          onPress={() => setFontPanel((v) => !v)}
+          onPress={() => {
+            Keyboard.dismiss();
+            setFontPanel((v) => !v);
+          }}
           style={[styles.circle, { backgroundColor: t.pill }, fontPanel && { borderWidth: 2, borderColor: t.sub }]}
         >
           <Feather name="type" size={22} color={t.pillInk} />
@@ -439,7 +443,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
       </View>
       </View>
 
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -483,10 +487,6 @@ const styles = StyleSheet.create({
   chipFade: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 36 },
   sizeRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, marginTop: 10 },
   sizeBtn: { fontWeight: '600' },
-  sizeHit: { flex: 1, height: 36, justifyContent: 'center' },
-  sizeTrack: { height: 3, borderRadius: 2, overflow: 'hidden' },
-  sizeThumb: { position: 'absolute', width: 18, height: 18, borderRadius: 9, marginLeft: -9, top: 9 },
-  sizeFill: { height: 3 },
   controls: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
   pill: { height: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center' },
   timerPill: { paddingHorizontal: 20, gap: 10, minWidth: 124 },
