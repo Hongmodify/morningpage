@@ -3,10 +3,11 @@ import { StyleSheet, TurboModuleRegistry, View } from 'react-native';
 
 // 기록 화면 맨 아래 배너. 쓰기 화면에는 넣지 않는다.
 // 맞춤형이 아닌 일반 광고만 요청한다. 광고로 가는 건 기기 광고 ID 등이고, 일기 내용은 절대 보내지 않는다.
-// 안드로이드는 실제 애드몹 ID(app.json 앱 ID + 아래 단위 ID). 개발 중(__DEV__)에는 테스트 광고를 쓴다.
-// 자기 광고를 실제 ID로 누르면 계정이 정지될 수 있어 개발 빌드는 항상 테스트 ID.
+// 자기 광고를 실제 ID로 누르면 계정이 정지될 수 있어, 비공개 테스트 동안은 스토어용 빌드도 테스트 광고를 쓴다.
+// TODO(정식 공개 전): USE_TEST_ADS를 false로 바꾼다. 그래도 개발 중(__DEV__)에는 항상 테스트 광고가 나온다.
 // TODO(iOS 출시 전): 애드몹에 iOS 앱을 추가하고 app.json의 iosAppId와 아래 IOS_UNIT을 바꾼다.
 import { Platform } from 'react-native';
+const USE_TEST_ADS = true;
 const ANDROID_UNIT = 'ca-app-pub-3260761655971004/5509676966';
 const IOS_UNIT: string | null = null;
 
@@ -43,7 +44,7 @@ export default function AdBanner({ background, bottomInset }: Props) {
     <View style={[styles.wrap, { backgroundColor: background, paddingBottom: bottomInset }]}>
       <BannerAd
         unitId={
-          __DEV__
+          __DEV__ || USE_TEST_ADS
             ? TestIds.ADAPTIVE_BANNER
             : (Platform.OS === 'android' ? ANDROID_UNIT : IOS_UNIT) ?? TestIds.ADAPTIVE_BANNER
         }
