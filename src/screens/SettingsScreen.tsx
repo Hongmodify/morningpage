@@ -6,6 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import { Settings } from '../storage';
 import { FONT_GROUPS, FONTS, fontStyle, UI } from '../fonts';
 import { applyReminder } from '../notifications';
+import { trackReminder } from '../analytics';
 import { pad2, WEEKDAYS, writeThemes } from '../theme';
 import Constants from 'expo-constants';
 import { useSheetDrag } from '../hooks/useSheetDrag';
@@ -80,7 +81,9 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
           { text: '설정 열기', onPress: () => Linking.openSettings() },
         ]);
         onChange({ ...next, reminderEnabled: false });
+        return;
       }
+      if (next.reminderEnabled !== settings.reminderEnabled) trackReminder(next.reminderEnabled);
     }
   };
 
@@ -278,6 +281,24 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
         {!!backupMsg && <Text style={styles.backupMsg}>{backupMsg}</Text>}
         <Text style={styles.help}>
           내보낸 파일을 파일 앱이나 클라우드 드라이브에 두면, 폰을 바꾸거나 앱을 다시 깔아도 가져올 수 있어요. 같은 날 기록은 더 나중에 고친 글을 남겨요.
+        </Text>
+      </View>
+
+      <Text style={styles.section}>사용 통계</Text>
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <Text style={styles.label}>사용 통계 보내기</Text>
+          <Switch
+            accessibilityLabel="사용 통계 보내기"
+            value={settings.shareUsage}
+            onValueChange={(v) => update({ shareUsage: v })}
+            trackColor={{ true: t.switchOn, false: t.switchOff }}
+            thumbColor={Platform.OS === 'android' ? (settings.shareUsage ? '#FFFFFF' : t.switchThumbOff) : undefined}
+            {...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF', thumbColor: t.switchThumbOff } : {})}
+          />
+        </View>
+        <Text style={styles.help}>
+          앱을 연 날, 글을 쓴 날, 앱이 꺼진 오류 같은 기록만 이름 없이 보내요. 쓴 글은 절대 보내지 않아요.
         </Text>
       </View>
 

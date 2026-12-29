@@ -1,6 +1,6 @@
 {
   "cli": {
-    "version": ">= 16.0.0",
+    "version": ">= 28.3.0",
     "appVersionSource": "remote"
   },
   "build": {
@@ -10,7 +10,8 @@
     },
     "production": {
       "autoIncrement": true,
-      "android": { "buildType": "app-bundle" }
+      "uploadSourceMaps": true,
+      "android": { "buildType": "app-bundle", "uploadDebugSymbols": true }
     }
   },
   "submit": {

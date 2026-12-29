@@ -2,7 +2,7 @@
   "expo": {
     "name": "모닝페이지",
     "slug": "morningpage",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -98,7 +98,8 @@
             "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }"
           }
         }
-      ]
+      ],
+      "expo-observe"
     ],
     "scheme": "morningpage",
     "description": "아침마다 생각을 비우는 모닝페이지 일기. 글은 기기에만 저장돼요.",

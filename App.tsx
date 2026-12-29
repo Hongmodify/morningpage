@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -11,6 +11,7 @@ import WriteScreen from './src/screens/WriteScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { stopTimer } from './src/writeTimer';
+import { setUsageSharing, trackDaily } from './src/analytics';
 import './src/notifications';
 
 // 하단 탭 없이 오늘 쓰기가 첫 화면이다. 기록과 설정은 쓰기 화면 오른쪽 위 아이콘으로 연다.
@@ -28,6 +29,20 @@ export default function App() {
   useEffect(() => {
     getSettings().then(setSettings);
   }, []);
+
+  // 사용 통계: 설정을 읽은 뒤에 켜고, 앱을 연 날을 하루 한 번만 센다.
+  const shareUsage = settings?.shareUsage;
+  useEffect(() => {
+    if (shareUsage !== undefined) setUsageSharing(shareUsage);
+  }, [shareUsage]);
+  useEffect(() => {
+    if (!settings) return;
+    trackDaily('app.day', settings);
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') trackDaily('app.day', settings);
+    });
+    return () => sub.remove();
+  }, [settings]);
 
   const changeSettings = useCallback((s: Settings) => {
     setSettings(s);

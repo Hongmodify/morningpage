@@ -37,6 +37,8 @@ export type Settings = {
   reminderDays: number[];
   reminderHour: number;
   reminderMinute: number;
+  // 익명 사용 통계와 오류 기록 보내기(글 내용은 보내지 않는다)
+  shareUsage: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -50,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reminderDays: [1, 2, 3, 4, 5],
   reminderHour: 7,
   reminderMinute: 0,
+  shareUsage: true,
 };
 
 const SETTINGS_KEY = 'settings';

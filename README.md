@@ -25,4 +25,5 @@ EAS Build로 빌드하고 EAS Submit으로 App Store / Google Play에 올린다.
 - `src/storage.ts` 글과 설정 저장
 - `src/notifications.ts` 요일별 주간 알림 예약
 - `src/fonts.ts` 글꼴 목록
+- `src/analytics.ts` 익명 사용 통계와 오류 기록(Expo Observe). 보내는 항목은 이 파일에만 있고, 글 내용은 보내지 않음
 - `src/screens/` 쓰기, 기록, 설정 화면

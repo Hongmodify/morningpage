@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import SizeSlider from '../components/SizeSlider';
 import { useKeyboardLift } from '../hooks/useKeyboardLift';
+import { trackDaily } from '../analytics';
 import { runningSeconds, startTimer, stopTimer } from '../writeTimer';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
@@ -179,6 +180,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   const onChange = (v: string) => {
     touchedAt.current = Date.now();
     setText(v);
+    if (isToday && v.trim()) trackDaily('writing.started', settings);
     if (timeMode && !running && elapsed < goalSec) {
       startTimer(day, elapsed);
       setRunning(true);
@@ -207,6 +209,12 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   const progress = Math.min(1, count / settings.goalChars);
   const charsDone = progress >= 1;
   const timeUp = timeMode && elapsed >= goalSec;
+
+  // 목표를 채운 날만 센다. 글자 수나 쓴 시간은 보내지 않는다.
+  const goalMet = loaded && isToday && count > 0 && (charsDone || timeUp);
+  useEffect(() => {
+    if (goalMet) trackDaily('writing.goal', settings);
+  }, [goalMet, settings]);
 
   const pillLabel = !timeMode
     ? mmss(elapsed)
