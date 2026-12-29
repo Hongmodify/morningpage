@@ -39,7 +39,13 @@ async function migrateFromAsyncStorage(d: SQLite.SQLiteDatabase) {
   await d.withTransactionAsync(async () => {
     for (const [, v] of pairs) {
       if (!v) continue;
-      const e = JSON.parse(v) as Entry;
+      let e: Entry;
+      try {
+        e = JSON.parse(v) as Entry;
+      } catch {
+        // 원래 오류 문구에는 글의 일부가 섞일 수 있어, 오류 기록에 남지 않도록 바꿔 던진다.
+        throw new Error('entry migration: invalid JSON');
+      }
       await d.runAsync(
         'INSERT OR IGNORE INTO entries (date, text, elapsed_sec, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
         e.date, e.text, e.elapsedSec ?? 0, e.createdAt, e.updatedAt,
