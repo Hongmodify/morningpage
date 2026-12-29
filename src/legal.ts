@@ -1,7 +1,7 @@
 // 개인정보처리방침·앱 정보. 출시 전에 OPERATOR·CONTACT_EMAIL·POLICY_URL을 실제 값으로 바꿔야 함.
 export const OPERATOR = '모닝페이지';
 export const CONTACT_EMAIL = 'hongstephy@gmail.com'; // 비어 있으면 '문의하기' 줄을 숨김
-export const POLICY_URL = 'https://alpine-phosphorus-f8e.notion.site/43aabea1231b807586f9ff172dee354c'; // 스토어에 등록한 공개 주소
+export const POLICY_URL = 'https://hongmodify.github.io/morningpage/privacy/'; // 스토어에 등록하는 공개 주소. 이 파일을 고치면 npm run policy로 공개 페이지도 다시 만든다
 export const POLICY_EFFECTIVE = '2026년 12월 29일';
 
 export type LegalSection = { title: string; body: string };

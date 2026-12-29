@@ -7,7 +7,7 @@ import { dateKey, Settings } from './storage';
 //
 // 지킬 것: 쓴 글, 글자 수, 날짜별 기록, 알림 시간은 절대 보내지 않는다.
 // 보내는 행동은 아래 UsageEvent 네 가지뿐이고, 값은 숫자와 예/아니요만 허용한다.
-// 항목을 늘리면 src/legal.ts(처리방침), 노션 공개본, Play 데이터 보안 답변도 함께 고친다.
+// 항목을 늘리면 src/legal.ts(처리방침, 고친 뒤 npm run policy), Play 데이터 보안 답변도 함께 고친다.
 type UsageEvent =
   | 'app.day' // 앱을 연 날(하루 한 번)
   | 'writing.started' // 오늘 글을 쓰기 시작한 날(하루 한 번)
