@@ -9,6 +9,7 @@ import { applyReminder } from '../notifications';
 import { trackReminder } from '../analytics';
 import { pad2, WEEKDAYS, writeThemes } from '../theme';
 import Constants from 'expo-constants';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { CONTACT_EMAIL, MIT_TEXT, OFL_TEXT, OPEN_SOURCE, PRIVACY_POLICY } from '../legal';
 
@@ -31,6 +32,9 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
   const [doc, setDoc] = useState<'privacy' | 'oss' | null>(null);
   const version = Constants.expoConfig?.version ?? '1.0.0';
   const { height: winH } = useWindowDimensions();
+  // 안드로이드는 화면이 내비게이션 막대 뒤까지 그려져서, 맨 아래 내용이 막대에 가리지 않게 그만큼 더 띄운다.
+  const navBar = useSafeAreaInsets().bottom;
+  const android = Platform.OS === 'android';
   const docDrag = useSheetDrag(doc !== null, () => setDoc(null));
 
   const runExport = async () => {
@@ -95,7 +99,7 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
   };
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 60 }}>
+    <ScrollView style={styles.root} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: android ? Math.max(60, 36 + navBar) : 60 }}>
       {/* 오늘 쓰기·기록과 같은 헤드라인 */}
       <View style={styles.header}>
         <Text accessibilityRole="header" style={styles.headline} numberOfLines={1}>
@@ -343,7 +347,7 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
         <View style={[styles.sheetDim, { backgroundColor: 'transparent' }]}>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.4)' }, docDrag.dimStyle]} />
           <Pressable style={StyleSheet.absoluteFill} onPress={docDrag.dismiss} accessibilityLabel="닫기" />
-          <Animated.View style={[styles.sheet, { height: Math.round(winH * 0.85), maxHeight: undefined }, docDrag.style]}>
+          <Animated.View style={[styles.sheet, { height: Math.round(winH * 0.85), maxHeight: undefined }, android && { paddingBottom: Math.max(24, 16 + navBar) }, docDrag.style]}>
             {/* 손잡이와 제목 부분을 아래로 끌면 닫힌다. */}
             <View {...docDrag.panHandlers} style={{ marginTop: -10, paddingTop: 10, paddingBottom: 4 }}>
               <View style={styles.grabber} />

@@ -64,8 +64,10 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   }, []);
 
   const t = writeThemes[settings.theme] ?? writeThemes.light;
-  // 흰 카드가 화면 맨 아래까지 닿도록, 홈 막대 영역 여백은 카드 안에서 준다.
   const bottomInset = useSafeAreaInsets().bottom;
+  // 키보드가 닫혔을 때 카드 아래 여백. 안드로이드는 내비게이션 막대가 영역을 꽉 채워서, 막대 위로 양옆과 같은 12를 더 띄운다.
+  // 아이폰은 홈 막대 영역 안에 이미 빈 자리가 있어 그대로 둔다.
+  const restGap = Platform.OS === 'android' ? bottomInset + 12 : Math.max(12, bottomInset);
   const keyboardLift = useKeyboardLift();
   const keyboardUp = keyboardLift > 0;
   const isToday = !date || date === dateKey();
@@ -290,7 +292,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
       </Pressable>
 
       {/* 글 쓰는 곳만 흰 카드로 띄워 위쪽 정보와 위계를 나눈다. */}
-      <View style={[styles.card, { backgroundColor: t.paper, marginBottom: keyboardUp ? keyboardLift + 8 : Math.max(12, bottomInset) }]}>
+      <View style={[styles.card, { backgroundColor: t.paper, marginBottom: keyboardUp ? keyboardLift + 8 : restGap }]}>
       <View style={{ flex: 1 }}>
         {loaded && (
           <TextInput
