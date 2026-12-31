@@ -11,6 +11,7 @@
     "production": {
       "autoIncrement": true,
       "uploadSourceMaps": true,
+      "buildArtifactPaths": ["android/app/build/outputs/mapping/**/mapping.txt"],
       "android": { "buildType": "app-bundle" }
     }
   },
