@@ -40,7 +40,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   const [day, setDay] = useState(date ?? dateKey());
   const [text, setText] = useState('');
   const [loaded, setLoaded] = useState(false);
-  const [status, setStatus] = useState<'saved' | 'saving' | 'idle'>('idle');
+  const [status, setStatus] = useState<'saved' | 'saving' | 'failed' | 'idle'>('idle');
   // 타이머: 오늘 쓴 누적 시간. 처음 글자를 치면 시작하고, 기록·설정에 다녀와도 이어진다.
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);
@@ -53,6 +53,15 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef({ text, elapsed });
   latest.current = { text, elapsed };
+  // 지금 latest에 담긴 글의 날짜. 날짜가 바뀌어 새로 불러오는 동안은 null이라, 어제 글이 오늘 글로 저장되지 않는다.
+  const loadedDay = useRef<string | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const t = writeThemes[settings.theme] ?? writeThemes.light;
   // 흰 카드가 화면 맨 아래까지 닿도록, 홈 막대 영역 여백은 카드 안에서 준다.
@@ -122,15 +131,18 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
 
   useEffect(() => {
     let alive = true;
+    loadedDay.current = null;
     setLoaded(false);
     setRunning(false);
     getEntry(day).then((e) => {
       if (!alive) return;
       touchedAt.current = Date.now();
-      setText(e?.text ?? '');
       // 다른 화면에 다녀오는 동안 흐르던 타이머가 있으면 이어받는다.
       const going = runningSeconds(day);
-      setElapsed(going ?? e?.elapsedSec ?? 0);
+      latest.current = { text: e?.text ?? '', elapsed: going ?? e?.elapsedSec ?? 0 };
+      loadedDay.current = day;
+      setText(latest.current.text);
+      setElapsed(latest.current.elapsed);
       setRunning(going !== null);
       setLoaded(true);
       setStatus(e ? 'saved' : 'idle');
@@ -151,11 +163,24 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
       clearTimeout(timer.current);
       timer.current = null;
     }
-    if (!mayKeep(day)) return;
-    await saveEntry(day, latest.current.text, latest.current.elapsed);
-    setStatus('saved');
+    if (loadedDay.current !== day || !mayKeep(day)) return;
+    try {
+      await saveEntry(day, latest.current.text, latest.current.elapsed);
+    } catch {
+      // 저장 공간이 꽉 찬 경우 등. 이 글이 아직 열려 있을 때만 알리고 잠시 뒤 다시 저장한다.
+      // 닫힌 화면이 다시 저장하면 새로 연 화면에서 고친 글을 덮어쓸 수 있다.
+      if (!mounted.current || loadedDay.current !== day) return;
+      setStatus('failed');
+      if (!timer.current) timer.current = setTimeout(() => flushRef.current(), 5000);
+      return;
+    }
+    if (mounted.current && loadedDay.current === day) setStatus('saved');
     onSaved?.();
   }, [day, onSaved]);
+  const flushRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
 
   // 앱이 백그라운드로 가면 바로 저장한다. 타이머는 writeTimer가 멈췄다가 돌아오면 이어 준다.
   useEffect(() => {
@@ -167,7 +192,9 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
     return () => {
       sub.remove();
       if (timer.current) flush();
-      else if (isToday && latest.current.elapsed && mayKeep(day)) saveEntry(day, latest.current.text, latest.current.elapsed);
+      else if (isToday && latest.current.elapsed && loadedDay.current === day && mayKeep(day)) {
+        saveEntry(day, latest.current.text, latest.current.elapsed).catch(() => {});
+      }
     };
   }, [flush, day, isToday]);
 
@@ -189,7 +216,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   };
 
   const toggleTimer = () => {
-    if (!timeMode) return;
+    if (!timeMode || !loaded) return;
     if (running) stopTimer(day);
     else startTimer(day, elapsed);
     setRunning(!running);
@@ -223,15 +250,17 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
       : mmss(goalSec - elapsed);
 
   // 아래 버튼 줄 가운데 좁은 자리에 들어가므로 짧게 쓴다. 시간이 다 돼도 계속 쓸 수 있다.
-  const statusText = timeUp
-    ? `${settings.goalMinutes}분 완료`
-    : charsDone && isToday
-      ? '분량 완료'
-      : status === 'saving'
-        ? '저장 중…'
-        : status === 'saved'
-          ? '저장됨'
-          : '';
+  const statusText = status === 'failed'
+    ? '저장 실패'
+    : timeUp
+      ? `${settings.goalMinutes}분 완료`
+      : charsDone && isToday
+        ? '분량 완료'
+        : status === 'saving'
+          ? '저장 중…'
+          : status === 'saved'
+            ? '저장됨'
+            : '';
 
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>

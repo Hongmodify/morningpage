@@ -28,7 +28,15 @@ export async function ensurePermission(): Promise<boolean> {
 }
 
 // 설정이 바뀔 때마다 기존 알림을 모두 지우고 요일별 주간 알림을 다시 건다.
-export async function applyReminder(s: Settings): Promise<boolean> {
+// 빠르게 여러 번 바꿔도 앞의 작업과 섞여 알림이 남거나 겹치지 않게 차례로 처리한다.
+let queue: Promise<unknown> = Promise.resolve();
+export function applyReminder(s: Settings): Promise<boolean> {
+  const call = queue.then(() => reschedule(s));
+  queue = call.catch(() => {});
+  return call;
+}
+
+async function reschedule(s: Settings): Promise<boolean> {
   // 웹 미리보기에서는 알림을 걸 수 없으니 설정만 저장한다.
   if (Platform.OS === 'web') return true;
   await Notifications.cancelAllScheduledNotificationsAsync();
