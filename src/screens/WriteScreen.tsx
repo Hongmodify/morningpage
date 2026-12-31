@@ -346,7 +346,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
             pointerEvents="none"
             style={[
               styles.placeholder,
-              { color: t.sub, fontFamily: inputFont.fontFamily, fontSize: inputFont.fontSize, lineHeight: Math.round(inputFont.fontSize * 1.5) },
+              { color: t.sub, fontFamily: inputFont.fontFamily, fontSize: inputFont.fontSize, letterSpacing: inputFont.letterSpacing, lineHeight: Math.round(inputFont.fontSize * 1.5) },
             ]}
           >
             머릿속에 떠오르는 것을 멈추지 말고 그대로 적어 보세요.
