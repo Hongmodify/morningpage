@@ -36,6 +36,21 @@ export function applyReminder(s: Settings): Promise<boolean> {
   return call;
 }
 
+// 앱을 열 때 빠진 알림이 있으면 다시 건다. 폰을 바꾸면 설정은 옮겨 와도 걸어 둔 알림은 사라지기 때문이다.
+// 권한이 이미 있을 때만 하고, 여기서 권한을 묻지는 않는다.
+// 같은 줄에 먼저 세우므로, 앱을 열자마자 설정을 바꿔도 나중에 바꾼 쪽이 남는다.
+export function restoreReminder(s: Settings) {
+  if (Platform.OS === 'web' || !s.reminderEnabled) return;
+  queue = queue
+    .then(async () => {
+      if (!(await Notifications.getPermissionsAsync()).granted) return;
+      // 이미 다 걸려 있으면 건드리지 않는다. 열 때마다 지웠다 걸면 중간에 앱이 꺼졌을 때 알림이 빠질 수 있다.
+      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      if (scheduled.length < s.reminderDays.length) await reschedule(s);
+    })
+    .catch(() => {});
+}
+
 async function reschedule(s: Settings): Promise<boolean> {
   // 웹 미리보기에서는 알림을 걸 수 없으니 설정만 저장한다.
   if (Platform.OS === 'web') return true;

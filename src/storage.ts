@@ -80,9 +80,18 @@ export function wasDeletedSince(date: string, since: number): boolean {
 }
 
 export async function getSettings(): Promise<Settings> {
-  const raw = await AsyncStorage.getItem(SETTINGS_KEY);
-  if (!raw) return DEFAULT_SETTINGS;
-  const s: Settings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  let stored: Partial<Settings>;
+  try {
+    const raw = await AsyncStorage.getItem(SETTINGS_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    stored = JSON.parse(raw);
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) throw new Error('settings: invalid');
+  } catch {
+    // 설정을 읽지 못해도 글은 쓸 수 있게 기본값으로 연다. 사용 통계를 껐었는지 알 수 없으니 보내지 않는다.
+    // 저장된 값은 여기서 덮어쓰지 않는다.
+    return { ...DEFAULT_SETTINGS, shareUsage: false };
+  }
+  const s: Settings = { ...DEFAULT_SETTINGS, ...stored };
   // 예전 버전에서 저장한 값이 지금 목록에 없으면 기본값으로 되돌린다(선택 표시가 사라지는 문제 방지).
   if (!FONTS.some((f) => f.key === s.fontKey)) s.fontKey = DEFAULT_SETTINGS.fontKey;
   if (s.theme !== 'light' && s.theme !== 'dark') s.theme = DEFAULT_SETTINGS.theme;

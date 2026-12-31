@@ -44,7 +44,7 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
       if (text) {
         setExportText(text);
         setBackupMsg('');
-      } else setBackupMsg(count ? `${count}일 치 기록을 파일로 내보냈어요.` : '아직 내보낼 기록이 없어요.');
+      } else setBackupMsg(count ? `${count}일 치 기록 파일의 공유 창을 열었어요. 파일이 잘 저장됐는지 확인해 주세요.` : '아직 내보낼 기록이 없어요.');
     } catch {
       setBackupMsg('내보내지 못했어요. 다시 시도해 주세요.');
     } finally {

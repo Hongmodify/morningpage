@@ -12,7 +12,7 @@ import HistoryScreen from './src/screens/HistoryScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { stopTimer } from './src/writeTimer';
 import { setUsageSharing, trackDaily } from './src/analytics';
-import './src/notifications';
+import { restoreReminder } from './src/notifications';
 
 // 하단 탭 없이 오늘 쓰기가 첫 화면이다. 기록과 설정은 쓰기 화면 오른쪽 위 아이콘으로 연다.
 type Screen = 'write' | 'calendar' | 'settings';
@@ -27,7 +27,11 @@ export default function App() {
   const [confirmDate, setConfirmDate] = useState<string | null>(null);
 
   useEffect(() => {
-    getSettings().then(setSettings);
+    getSettings().then((s) => {
+      // 화면이 나오기 전에 먼저 줄을 세워, 사용자가 바꾼 알림 설정을 덮어쓰지 않게 한다.
+      restoreReminder(s);
+      setSettings(s);
+    });
   }, []);
 
   // 사용 통계: 설정을 읽은 뒤에 켜고, 앱을 연 날을 하루 한 번만 센다.
