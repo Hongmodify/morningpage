@@ -302,7 +302,7 @@ export default function SettingsScreen({ settings, onChange, onToday, onOpenReco
           />
         </View>
         <Text style={styles.help}>
-          앱을 연 날, 글을 쓴 날, 앱이 꺼진 오류 같은 기록만 이름 없이 보내요. 쓴 글은 절대 보내지 않아요.
+          앱을 연 날, 글을 쓴 날, 알림을 켰는지, 오류 기록과 기기 정보 등을 이름 없이 보내요. 쓴 글은 보내지 않아요. 자세한 항목은 아래 개인정보처리방침에 있어요.
         </Text>
       </View>
 
