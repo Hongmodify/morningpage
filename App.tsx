@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -46,7 +46,8 @@ export default function App() {
 
   const changeSettings = useCallback((s: Settings) => {
     setSettings(s);
-    saveSettings(s);
+    // 저장하지 못하면 앱을 다시 열 때 예전 설정(사용 통계 보내기 포함)으로 돌아가므로 알린다.
+    saveSettings(s).catch(() => Alert.alert('설정을 저장하지 못했어요', '휴대폰 저장 공간을 확인한 뒤 다시 바꿔 주세요.'));
   }, []);
 
   const bump = useCallback(() => setRefreshKey((k) => k + 1), []);
