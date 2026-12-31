@@ -31,6 +31,9 @@ type Props = {
   onOpenSettings?: () => void;
 };
 
+// 쉬지 않고 쓸 때 저장을 미루는 최대 시간이자, 저장에 실패한 뒤 다시 해 보기까지의 시간(밀리초)
+const MAX_WAIT = 5000;
+
 function mmss(sec: number) {
   const s = Math.max(0, Math.floor(sec));
   return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`;
@@ -53,6 +56,10 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef({ text, elapsed });
   latest.current = { text, elapsed };
+  // 불러왔거나 마지막으로 저장을 시도한 내용. 저장이 끝나야 ok가 true가 되어, 실패한 글은 계속 저장할 것으로 남는다.
+  const saved = useRef({ text: '', elapsed: 0, ok: true });
+  // 쉬지 않고 써도 늦어도 이 시각에는 저장한다.
+  const saveBy = useRef(0);
   // 지금 latest에 담긴 글의 날짜. 날짜가 바뀌어 새로 불러오는 동안은 null이라, 어제 글이 오늘 글로 저장되지 않는다.
   const loadedDay = useRef<string | null>(null);
   const mounted = useRef(true);
@@ -142,6 +149,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
       // 다른 화면에 다녀오는 동안 흐르던 타이머가 있으면 이어받는다.
       const going = runningSeconds(day);
       latest.current = { text: e?.text ?? '', elapsed: going ?? e?.elapsedSec ?? 0 };
+      saved.current = { text: e?.text ?? '', elapsed: e?.elapsedSec ?? 0, ok: true };
       loadedDay.current = day;
       setText(latest.current.text);
       setElapsed(latest.current.elapsed);
@@ -161,19 +169,32 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   }, [running, day]);
 
   const flush = useCallback(async () => {
+    const waiting = !!timer.current;
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
     }
     if (loadedDay.current !== day || !mayKeep(day)) return;
+    // 바뀐 것이 없으면 저장하지 않는다. 보기만 한 글의 고친 시각이 바뀌면, 가져올 때 다른 기기에서 고친 글을 이길 수 있다.
+    const now = latest.current;
+    if (saved.current.ok && saved.current.text === now.text && saved.current.elapsed === now.elapsed) {
+      if (waiting) setStatus('saved');
+      return;
+    }
+    const attempt = { ...now, ok: false };
+    saved.current = attempt;
     try {
-      await saveEntry(day, latest.current.text, latest.current.elapsed);
+      await saveEntry(day, attempt.text, attempt.elapsed);
+      attempt.ok = true;
     } catch {
       // 저장 공간이 꽉 찬 경우 등. 이 글이 아직 열려 있을 때만 알리고 잠시 뒤 다시 저장한다.
       // 닫힌 화면이 다시 저장하면 새로 연 화면에서 고친 글을 덮어쓸 수 있다.
       if (!mounted.current || loadedDay.current !== day) return;
       setStatus('failed');
-      if (!timer.current) timer.current = setTimeout(() => flushRef.current(), 5000);
+      if (!timer.current) {
+        saveBy.current = Date.now() + MAX_WAIT;
+        timer.current = setTimeout(() => flushRef.current(), MAX_WAIT);
+      }
       return;
     }
     if (mounted.current && loadedDay.current === day) setStatus('saved');
@@ -187,27 +208,25 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   // 앱이 백그라운드로 가면 바로 저장한다. 타이머는 writeTimer가 멈췄다가 돌아오면 이어 준다.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
-      if (s !== 'active') {
-        if (latest.current.text || latest.current.elapsed) flush();
-      }
+      if (s !== 'active') flush();
     });
     return () => {
       sub.remove();
-      if (timer.current) flush();
-      else if (isToday && latest.current.elapsed && loadedDay.current === day && mayKeep(day)) {
-        saveEntry(day, latest.current.text, latest.current.elapsed).catch(() => {});
-      }
+      flush();
     };
-  }, [flush, day, isToday]);
+  }, [flush]);
 
   const scheduleSave = () => {
     setStatus('saving');
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(flush, 700);
+    else saveBy.current = Date.now() + MAX_WAIT;
+    timer.current = setTimeout(flush, Math.max(0, Math.min(700, saveBy.current - Date.now())));
   };
 
   const onChange = (v: string) => {
     touchedAt.current = Date.now();
+    // 저장이 곧바로 이어질 수 있어, 화면을 다시 그리기 전에 먼저 담아 둔다.
+    latest.current = { ...latest.current, text: v };
     setText(v);
     if (isToday && v.trim()) trackDaily('writing.started', settings);
     if (timeMode && !running && elapsed < goalSec) {
