@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { Feather } from '@expo/vector-icons';
@@ -17,8 +18,14 @@ import { restoreReminder } from './src/notifications';
 // 하단 탭 없이 오늘 쓰기가 첫 화면이다. 기록과 설정은 쓰기 화면 오른쪽 위 아이콘으로 연다.
 type Screen = 'write' | 'calendar' | 'settings';
 
+// app.json의 시작 화면 배경, 앱 아이콘의 검은색과 같은 값
+const SPLASH_BG = '#000000';
+
+// 글꼴과 설정을 다 읽을 때까지 검은 시작 화면을 그대로 둔다. 먼저 걷히면 빈 밝은 화면이 잠깐 번쩍인다.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 export default function App() {
-  const [fontsLoaded] = useFonts({ ...FONT_ASSETS, ...Feather.font });
+  const [fontsLoaded, fontError] = useFonts({ ...FONT_ASSETS, ...Feather.font });
   const [settings, setSettings] = useState<Settings | null>(null);
   const [screen, setScreen] = useState<Screen>('write');
   const [openDate, setOpenDate] = useState<string | null>(null);
@@ -33,6 +40,12 @@ export default function App() {
       setSettings(s);
     });
   }, []);
+
+  // 글꼴을 못 읽어도 시작 화면에 멈춰 있지 않게, 기기 글꼴로 그냥 연다.
+  const ready = (fontsLoaded || !!fontError) && !!settings;
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
 
   // 사용 통계: 설정을 읽은 뒤에 켜고, 앱을 연 날을 하루 한 번만 센다.
   const shareUsage = settings?.shareUsage;
@@ -77,8 +90,7 @@ export default function App() {
     return () => sub.remove();
   }, [confirmDate, openDate, screen, bump]);
 
-  // 글꼴을 불러오는 동안에도 쓰기 화면과 같은 바탕색을 보여 깜빡임을 줄인다.
-  if (!fontsLoaded || !settings) return <View style={{ flex: 1, backgroundColor: writeThemes.light.bg }} />;
+  if (!ready || !settings) return <View style={{ flex: 1, backgroundColor: SPLASH_BG }} />;
 
   const confirmDelete = (date: string) => setConfirmDate(date);
   const doDelete = async () => {
