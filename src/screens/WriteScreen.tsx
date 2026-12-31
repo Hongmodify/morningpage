@@ -8,6 +8,7 @@ import {
   Text,
   ScrollView,
   TextInput,
+  useWindowDimensions,
   Vibration,
   View,
 } from 'react-native';
@@ -75,6 +76,8 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
   // 키보드가 닫혔을 때 카드 아래 여백. 안드로이드는 내비게이션 막대가 영역을 꽉 채워서, 막대 위로 양옆과 같은 12를 더 띄운다.
   // 아이폰은 홈 막대 영역 안에 이미 빈 자리가 있어 그대로 둔다.
   const restGap = Platform.OS === 'android' ? bottomInset + 12 : Math.max(12, bottomInset);
+  // 폭이 좁은 폰(360 등)에서는 가운데 글자 수 자리가 모자라 목표가 잘려서, 아래 버튼 줄의 여백을 줄인다.
+  const narrow = useWindowDimensions().width < 400;
   const keyboardLift = useKeyboardLift();
   const keyboardUp = keyboardLift > 0;
   const isToday = !date || date === dateKey();
@@ -437,12 +440,12 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
         </View>
       )}
 
-      <View style={styles.controls}>
+      <View style={[styles.controls, narrow && styles.controlsNarrow]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={running ? '타이머 멈춤' : '타이머 시작'}
           onPress={toggleTimer}
-          style={[styles.pill, styles.timerPill, { backgroundColor: t.pill }]}
+          style={[styles.pill, styles.timerPill, narrow && styles.timerPillNarrow, { backgroundColor: t.pill }]}
         >
           <Feather name={running || elapsed === 0 ? 'clock' : 'pause-circle'} size={20} color={t.pillInk} />
           <Text style={[styles.timerText, { color: t.pillInk }]}>{pillLabel}</Text>
@@ -453,7 +456,7 @@ export default function WriteScreen({ settings, date, onSaved, onSettings, onOpe
           {/* 1,000자를 넘으면 좁은 자리에서 줄바꿈되던 문제: 한 줄로 두고 넘치면 글자를 살짝 줄인다. */}
           <Text style={[styles.countText, { color: t.ink }, count >= 1000 && { fontSize: 12, letterSpacing: -0.2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             {count.toLocaleString()}
-            <Text style={{ color: t.sub }}> / {settings.goalChars.toLocaleString()}{count >= 1000 ? '' : '자'}</Text>
+            <Text style={{ color: t.sub }}> / {settings.goalChars.toLocaleString()}{count >= 1000 || narrow ? '' : '자'}</Text>
           </Text>
           <View style={[styles.progressTrack, { backgroundColor: t.line }]}>
             <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: t.ink }]} />
@@ -548,6 +551,8 @@ const styles = StyleSheet.create({
   controls: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
   pill: { height: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center' },
   timerPill: { paddingHorizontal: 20, gap: 10, minWidth: 124 },
+  controlsNarrow: { paddingHorizontal: 12 },
+  timerPillNarrow: { paddingHorizontal: 12, gap: 6, minWidth: 104 },
   timerText: { fontFamily: UI.semibold, fontSize: 18, fontVariant: ['tabular-nums'] },
   circle: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
 });
